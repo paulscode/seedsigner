@@ -358,8 +358,8 @@ class SettingsConstants:
 
 
     # Hardware config settings
-    DISPLAY_CONFIGURATION__ST7789__240x240 = "st7789_240x240"  # default; original Waveshare 1.3" display hat
-    DISPLAY_CONFIGURATION__ST7789__320x240 = "st7789_320x240"    # natively portrait dimensions; we apply a 90° rotation
+    DISPLAY_CONFIGURATION__ST7789__240x240 = "st7789_240x240"  # upstream default; original Waveshare 1.3" display hat
+    DISPLAY_CONFIGURATION__ST7789__320x240 = "st7789_320x240"    # default in this fork (SeedSigner Plus); natively portrait dimensions; we apply a 90° rotation
     DISPLAY_CONFIGURATION__ILI9341__320x240 = "ili9341_320x240"  # natively portrait dimensions; we apply a 90° rotation
     DISPLAY_CONFIGURATION__ILI9486__480x320 = "ili9486_480x320"  # natively portrait dimensions; we apply a 90° rotation
     ALL_DISPLAY_CONFIGURATIONS = [
@@ -726,7 +726,10 @@ class SettingsDefinition:
                       type=SettingsConstants.TYPE__SELECT_1,
                       visibility=SettingsConstants.VISIBILITY__HARDWARE,
                       selection_options=SettingsConstants.ALL_DISPLAY_CONFIGURATIONS,
-                      default_value=SettingsConstants.DISPLAY_CONFIGURATION__ST7789__240x240),
+                      # SeedSigner Plus fork: defaults to the 320x240 ST7789 display so a
+                      # clean boot works without persistent settings. Upstream defaults to
+                      # DISPLAY_CONFIGURATION__ST7789__240x240.
+                      default_value=SettingsConstants.DISPLAY_CONFIGURATION__ST7789__320x240),
 
         SettingsEntry(category=SettingsConstants.CATEGORY__SYSTEM,
                       attr_name=SettingsConstants.SETTING__DISPLAY_COLOR_INVERTED,
