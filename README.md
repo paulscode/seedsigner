@@ -1,3 +1,38 @@
+# SeedSigner Plus fork
+
+> **This is an unofficial fork of [SeedSigner](https://github.com/SeedSigner/seedsigner), not an official SeedSigner release.**
+
+This fork tracks upstream SeedSigner and changes exactly one thing: the **default display
+configuration** is the **320x240 ST7789 display used by SeedSigner Plus hardware**, instead of
+upstream's 240x240 display.
+
+* **It is intended for SeedSigner Plus hardware** (Raspberry Pi Zero v1.3 + 320x240 ST7789 panel,
+  built with the usual `pi0` target).
+* **Settings persistence does not have to be enabled.** The change is to the default value of the
+  `display_config` setting, not to how settings are stored.
+* **A clean boot defaults to the Plus display automatically** — no Settings QR to scan, no trip
+  into the Settings menu, no `settings.json` on the SD card. If persistence is left disabled and
+  the device is rebooted, it simply returns to the 320x240 ST7789 default.
+* **The large-screen support itself is upstream SeedSigner functionality.** Upstream added the
+  320x240 ST7789 driver and the layout handling for it in v0.8.6; this fork introduces no new
+  display driver and no new rendering code. It only flips which existing option is the default.
+* **The display setting is still exposed in the UI** (Settings > Advanced > Hardware > Display
+  type), and the 240x240 option remains fully supported, so an advanced user can change it.
+* **If you have ordinary 240x240 SeedSigner hardware, use the official upstream SeedSigner
+  release instead** — this fork will boot to the wrong display geometry on that hardware.
+
+Fork versions are tagged `<upstream version>-plus.<n>` (e.g. `0.8.7-plus.1`) and the version shown
+on the device reflects that, so an image built here is easy to tell apart from the official release.
+
+Upstream attribution and licensing are unchanged; see [LICENSE.md](LICENSE.md). Please direct
+general SeedSigner questions and bug reports to the upstream project, and only fork-specific
+issues here.
+
+See [docs/seedsigner_plus_fork.md](docs/seedsigner_plus_fork.md) for the exact change, how the
+image is built, and how this fork is kept in sync with upstream.
+
+---------------
+
 # Build an offline, airgapped Bitcoin signing device for less than $50!
 
 ![Image of SeedSigners in Mini Pill Enclosures](docs/img/Mini_Pill_Main_Photo.jpg)
