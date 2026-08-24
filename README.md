@@ -27,7 +27,7 @@ Plus hardware works correctly the moment it boots:
 * **If you have ordinary 240x240 SeedSigner hardware, use the official upstream SeedSigner
   release instead** — this fork will boot to the wrong display geometry on that hardware.
 
-Fork versions are tagged `<upstream version>-plus.<n>` (e.g. `0.8.7-plus.1`) and the version shown
+Fork versions are tagged `<upstream version>-plus.<n>` (e.g. `0.8.7-plus.2`) and the version shown
 on the device reflects that, so an image built here is easy to tell apart from the official release.
 
 Upstream attribution and licensing are unchanged; see [LICENSE.md](LICENSE.md). Please direct

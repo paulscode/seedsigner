@@ -95,13 +95,13 @@ image: change the setting in the menu, check the result, and reboot to discard i
 
 ## Version identification
 
-Fork releases are versioned `<upstream version>-plus.<n>`, e.g. `0.8.7-plus.1`.
+Fork releases are versioned `<upstream version>-plus.<n>`, e.g. `0.8.7-plus.2`.
 
 | Location | Value | Why |
 | --- | --- | --- |
-| `Controller.VERSION` | `0.8.7-plus.1` | The version the device displays (screensaver). |
-| `pyproject.toml` | `0.8.7+plus.1` | Must be a valid PEP 440 version, because the OS build runs `pip install -e .`. `0.8.7-plus.1` is not; `0.8.7+plus.1` is the equivalent local-version form. |
-| git tag | `0.8.7-plus.1` | Also determines the built image's filename (see below). |
+| `Controller.VERSION` | `0.8.7-plus.2` | The version the device displays (screensaver). |
+| `pyproject.toml` | `0.8.7+plus.2` | Must be a valid PEP 440 version, because the OS build runs `pip install -e .`. `0.8.7-plus.2` is not; `0.8.7+plus.2` is the equivalent local-version form. |
+| git tag | `0.8.7-plus.2` | Also determines the built image's filename (see below). |
 
 No other version handling is touched, so reproducible builds and the upstream CI workflow
 continue to work unmodified.
@@ -124,7 +124,7 @@ git submodule update --init --recursive
 
 export DOCKER_DEFAULT_PLATFORM=linux/amd64
 export BOARD_TYPE=pi0
-export FORK_TAG=0.8.7-plus.1
+export FORK_TAG=0.8.7-plus.2
 
 SS_ARGS="--$BOARD_TYPE --app-repo=https://github.com/paulscode/seedsigner.git --app-branch=$FORK_TAG" \
   docker compose up --force-recreate --build
@@ -133,7 +133,7 @@ SS_ARGS="--$BOARD_TYPE --app-repo=https://github.com/paulscode/seedsigner.git --
 `build.sh` names the output after the app branch/tag it was given, so this produces:
 
 ```
-images/seedsigner_os.0.8.7-plus.1.pi0.img
+images/seedsigner_os.0.8.7-plus.2.pi0.img
 ```
 
 and prints its SHA-256 on completion. Builds take roughly 25 minutes to 2.5 hours and need
