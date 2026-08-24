@@ -2,22 +2,28 @@
 
 > **This is an unofficial fork of [SeedSigner](https://github.com/SeedSigner/seedsigner), not an official SeedSigner release.**
 
-This fork tracks upstream SeedSigner and changes exactly one thing: the **default display
-configuration** is the **320x240 ST7789 display used by SeedSigner Plus hardware**, instead of
-upstream's 240x240 display.
+This fork tracks upstream SeedSigner and changes **two settings defaults**, so that SeedSigner
+Plus hardware works correctly the moment it boots:
+
+| Setting | Upstream default | This fork |
+| --- | --- | --- |
+| `display_config` | `st7789_240x240` | **`st7789_320x240`** — the Plus panel |
+| `camera_rotation` | `180` | **`0`** — the Plus camera is mounted 180° from upstream's assumption |
 
 * **It is intended for SeedSigner Plus hardware** (Raspberry Pi Zero v1.3 + 320x240 ST7789 panel,
   built with the usual `pi0` target).
-* **Settings persistence does not have to be enabled.** The change is to the default value of the
-  `display_config` setting, not to how settings are stored.
-* **A clean boot defaults to the Plus display automatically** — no Settings QR to scan, no trip
-  into the Settings menu, no `settings.json` on the SD card. If persistence is left disabled and
-  the device is rebooted, it simply returns to the 320x240 ST7789 default.
-* **The large-screen support itself is upstream SeedSigner functionality.** Upstream added the
-  320x240 ST7789 driver and the layout handling for it in v0.8.6; this fork introduces no new
-  display driver and no new rendering code. It only flips which existing option is the default.
-* **The display setting is still exposed in the UI** (Settings > Advanced > Hardware > Display
-  type), and the 240x240 option remains fully supported, so an advanced user can change it.
+* **Settings persistence does not have to be enabled.** These are changes to default values, not
+  to how settings are stored.
+* **A clean boot gets the right display and camera orientation automatically** — no Settings QR
+  to scan, no trip into the Settings menu, no `settings.json` on the SD card. If persistence is
+  left disabled and the device is rebooted, it simply returns to these defaults.
+* **The underlying support is upstream SeedSigner functionality.** Upstream added the 320x240
+  ST7789 driver and the layout handling for it in v0.8.6, and has always had a camera rotation
+  setting. This fork introduces no new display driver, no new rendering code, and no new camera
+  handling. It only changes which existing values are the defaults.
+* **Both settings are still exposed in the UI** (Settings > Advanced > Hardware > Display type,
+  and Settings > Advanced > Camera rotation). Every upstream option remains supported, so an
+  advanced user can change either one.
 * **If you have ordinary 240x240 SeedSigner hardware, use the official upstream SeedSigner
   release instead** — this fork will boot to the wrong display geometry on that hardware.
 

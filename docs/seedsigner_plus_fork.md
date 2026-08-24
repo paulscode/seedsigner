@@ -10,33 +10,50 @@ This is an **unofficial** fork. Upstream SeedSigner remains authoritative.
 
 ## What this fork changes
 
-Exactly one behavioural change: **the default display configuration**.
-
-Upstream defaults the `display_config` setting to the 240x240 ST7789 display hat.
-SeedSigner Plus hardware uses a 320x240 ST7789 panel. Upstream has supported that panel
-since v0.8.6, but you have to select it manually — which, without persistent settings
-enabled, has to be redone on every boot.
-
-This fork changes the `default_value` of that one `SettingsEntry`:
+Two `SettingsEntry.default_value`s in
+`src/seedsigner/models/settings_definition.py`, and nothing else:
 
 ```
-src/seedsigner/models/settings_definition.py
+- default_value=SettingsConstants.DISPLAY_CONFIGURATION__ST7789__240x240
++ default_value=SettingsConstants.DISPLAY_CONFIGURATION__ST7789__320x240
 
--  default_value=SettingsConstants.DISPLAY_CONFIGURATION__ST7789__240x240
-+  default_value=SettingsConstants.DISPLAY_CONFIGURATION__ST7789__320x240
+- default_value=SettingsConstants.CAMERA_ROTATION__180
++ default_value=SettingsConstants.CAMERA_ROTATION__0
 ```
 
-That is the whole functional change. Everything else in the fork is tests, version
-identification, and documentation.
+Everything else in the fork is tests, version identification, and documentation.
+
+### `display_config`: 240x240 -> 320x240
+
+Upstream defaults to the 240x240 ST7789 display hat. SeedSigner Plus uses a 320x240 ST7789
+panel. Upstream has supported that panel since v0.8.6, but you have to select it manually —
+which, without persistent settings enabled, has to be redone on every boot.
+
+### `camera_rotation`: 180 -> 0
+
+The Plus camera is mounted 180° from the orientation upstream assumes, so upstream's
+default renders the preview upside down.
+
+Note that this setting is a **rotation**, not a flip — there is no mirror/vertical-flip
+option in SeedSigner. `Camera` renders each frame with:
+
+```python
+# src/seedsigner/hardware/camera.py
+Image.open(stream).rotate(90 + self._camera_rotation)
+```
+
+so upstream's `180` produces an effective 270° and this fork's `0` produces an effective
+90° — exactly 180° apart, which is what turns the image right side up.
 
 ### What it deliberately does *not* do
 
 * It does not enable persistent settings by default.
 * It does not create or write a `settings.json` at image-build time or at startup.
 * It does not bypass or special-case the settings system.
-* It does not hard-code 320x240 anywhere in the rendering code.
-* It does not add, copy, or modify any display driver.
-* It does not remove support for the 240x240 display.
+* It does not hard-code 320x240 anywhere in the rendering code, or a rotation anywhere in
+  the camera code.
+* It does not add, copy, or modify any display driver or camera handling.
+* It does not remove support for the 240x240 display, or for any camera rotation.
 
 ### Why changing the default is sufficient
 
@@ -67,9 +84,12 @@ From there:
 
 Steps 1-4 are all upstream code, unchanged.
 
-The setting remains visible and editable at **Settings > Advanced > Hardware > Display
-type**, so an advanced user can still switch displays at runtime. With persistence
-disabled, a reboot returns to this fork's 320x240 default.
+Both settings remain visible and editable — at **Settings > Advanced > Hardware > Display
+type** and **Settings > Advanced > Camera rotation** — so an advanced user can still change
+either at runtime. With persistence disabled, a reboot returns to this fork's defaults.
+
+That also makes it easy to confirm the right values on real hardware without rebuilding an
+image: change the setting in the menu, check the result, and reboot to discard it.
 
 ---
 
@@ -148,23 +168,25 @@ git fetch upstream --tags
 git checkout -b plus-default-display-v<new-version> <new-version>
 
 # Replay this fork's commits onto it
-git cherry-pick <default-display-commit> <tests-commit> <version-commit> <docs-commit>
+git cherry-pick <defaults-commits> <tests-commit> <version-commit> <docs-commit>
 ```
 
-Only the first commit touches shared code, and it touches a single line in
-`src/seedsigner/models/settings_definition.py`. It will conflict only if upstream edits
-that same `SettingsEntry` — most likely because upstream changed its own default or
-renamed the constants. In either case the resolution is obvious: keep
-`DISPLAY_CONFIGURATION__ST7789__320x240` as the `default_value`.
+The only commits that touch shared code are the two default-value changes, and between
+them they touch two `default_value=` lines in
+`src/seedsigner/models/settings_definition.py`. They will conflict only if upstream edits
+those same `SettingsEntry` definitions — most likely because upstream changed its own
+defaults or renamed the constants. In either case the resolution is obvious: keep
+`DISPLAY_CONFIGURATION__ST7789__320x240` and `CAMERA_ROTATION__0` as the `default_value`s.
 
 Then:
 
 1. Bump `Controller.VERSION` to `<new-version>-plus.1` and `pyproject.toml` to
    `<new-version>+plus.1`.
-2. Run the test suite. `tests/test_display_default.py` is the guard — it asserts the
-   default value, that the other display options survive, that the setting is still
-   reachable in the UI, and that the default actually resolves to an ST7789 at 320x240.
-   If upstream restructures display handling, that file is where it will show up.
+2. Run the test suite. `tests/test_plus_defaults.py` is the guard — it asserts both default
+   values, that the other display and rotation options survive, that both settings are
+   still reachable in the UI, that the display default resolves to an ST7789 at 320x240,
+   and that the camera default lands 180° from upstream's. If upstream restructures display
+   or camera handling, that file is where it will show up.
 3. Push the branch, tag `<new-version>-plus.1`, build the `pi0` image, and publish a
    release with the image and its SHA-256.
 
