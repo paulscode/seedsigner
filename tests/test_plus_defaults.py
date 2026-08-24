@@ -1,10 +1,13 @@
 """
-SeedSigner Plus fork: tests for the default display configuration.
+SeedSigner Plus fork: tests for the settings defaults this fork changes.
 
-Upstream SeedSigner defaults to the 240x240 ST7789 display hat. This fork changes that
-single `SettingsEntry.default_value` so that SeedSigner Plus hardware (320x240 ST7789)
-renders correctly on a clean boot: no settings.json on disk, persistent settings left
-disabled, and no SettingsQR scanned.
+Everything here exists so that SeedSigner Plus hardware works correctly on a clean boot:
+no settings.json on disk, persistent settings left disabled, and no SettingsQR scanned.
+
+Two `SettingsEntry.default_value`s differ from upstream:
+
+* `display_config`   240x240 ST7789 -> 320x240 ST7789 (the Plus panel)
+* `camera_rotation`  180 -> 0 (the Plus camera is mounted 180° from upstream's assumption)
 """
 import importlib
 import sys
@@ -19,9 +22,13 @@ from seedsigner.models.settings import Settings
 from seedsigner.models.settings_definition import SettingsConstants, SettingsDefinition
 
 
-# The value this fork expects as the default; spelled out literally so that a rename of
-# the constant can't silently change which display we default to.
+# The values this fork expects as defaults; spelled out literally so that a rename of the
+# constants can't silently change what we default to.
 EXPECTED_DEFAULT = "st7789_320x240"
+EXPECTED_CAMERA_ROTATION = 0
+
+# `Camera` renders each frame with `.rotate(90 + camera_rotation)`.
+CAMERA_ROTATION_OFFSET = 90
 
 ST7789_MPY_MODULE = "seedsigner.hardware.displays.st7789_mpy"
 
@@ -154,3 +161,71 @@ class TestDefaultDisplayConfigurationDrivesRenderer(BaseTest):
             # ...and rotated into the landscape orientation the GUI renders against.
             assert display.width == 320
             assert display.height == 240
+
+
+
+class TestDefaultCameraRotation(BaseTest):
+    """
+    The Plus camera is mounted 180° from the orientation upstream assumes, so upstream's
+    default produces an upside-down preview.
+    """
+
+    def test_settings_definition_default_camera_rotation_is_0(self):
+        entry = SettingsDefinition.get_settings_entry(SettingsConstants.SETTING__CAMERA_ROTATION)
+
+        assert entry.default_value == SettingsConstants.CAMERA_ROTATION__0
+        assert entry.default_value == EXPECTED_CAMERA_ROTATION
+        assert SettingsDefinition.get_defaults()[SettingsConstants.SETTING__CAMERA_ROTATION] == EXPECTED_CAMERA_ROTATION
+
+
+    def test_fresh_settings_return_camera_rotation_0(self):
+        """ A freshly-initialized `Settings` reports the Plus camera rotation. """
+        assert Settings.get_instance().get_value(SettingsConstants.SETTING__CAMERA_ROTATION) == EXPECTED_CAMERA_ROTATION
+
+
+    def test_effective_rotation_is_180_degrees_from_upstream(self):
+        """
+        The point of the change: the rendered frame ends up exactly 180° from what
+        upstream's default produces. This is what turns the preview right side up.
+        """
+        upstream_effective = (CAMERA_ROTATION_OFFSET + SettingsConstants.CAMERA_ROTATION__180) % 360
+        fork_effective = (CAMERA_ROTATION_OFFSET + EXPECTED_CAMERA_ROTATION) % 360
+
+        assert upstream_effective == 270
+        assert fork_effective == 90
+        assert (fork_effective - upstream_effective) % 360 == 180
+
+
+    def test_camera_applies_the_default_rotation_to_captured_frames(self):
+        """
+        `Camera` reads the setting and hands `90 + rotation` to PIL. Verified against the
+        real `Camera` class with the picamera-dependent bits mocked out.
+        """
+        from seedsigner.hardware.camera import Camera
+
+        Camera._instance = None
+        camera = Camera.get_instance()
+        assert camera._camera_rotation == EXPECTED_CAMERA_ROTATION
+
+        captured = MagicMock()
+        with patch("seedsigner.hardware.camera.Image") as mock_image:
+            mock_image.open.return_value = captured
+            camera._picamera = MagicMock()
+            camera.capture_frame()
+
+        captured.rotate.assert_called_once_with(90)
+        Camera._instance = None
+
+
+    def test_all_camera_rotations_are_still_selectable(self):
+        """ The fork changes the default only; every rotation stays available. """
+        entry = SettingsDefinition.get_settings_entry(SettingsConstants.SETTING__CAMERA_ROTATION)
+        option_values = [value for value, _display_name in entry.selection_options]
+
+        assert option_values == [
+            SettingsConstants.CAMERA_ROTATION__0,
+            SettingsConstants.CAMERA_ROTATION__90,
+            SettingsConstants.CAMERA_ROTATION__180,
+            SettingsConstants.CAMERA_ROTATION__270,
+        ]
+        assert entry.visibility == SettingsConstants.VISIBILITY__ADVANCED
