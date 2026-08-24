@@ -652,7 +652,11 @@ class SettingsDefinition:
                       type=SettingsConstants.TYPE__SELECT_1,
                       visibility=SettingsConstants.VISIBILITY__ADVANCED,
                       selection_options=SettingsConstants.ALL_CAMERA_ROTATIONS,
-                      default_value=SettingsConstants.CAMERA_ROTATION__180),
+                      # SeedSigner Plus fork: the camera is mounted 180° from the
+                      # orientation upstream assumes, so the preview comes out upside down.
+                      # `Camera` applies rotate(90 + this value); 0 yields an effective 90°.
+                      # Upstream defaults to CAMERA_ROTATION__180 (an effective 270°).
+                      default_value=SettingsConstants.CAMERA_ROTATION__0),
 
         SettingsEntry(category=SettingsConstants.CATEGORY__FEATURES,
                       attr_name=SettingsConstants.SETTING__COMPACT_SEEDQR,
