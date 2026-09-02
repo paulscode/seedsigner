@@ -13,9 +13,9 @@ description = "Build an offline, airgapped Bitcoin signing device for less than 
 name = "seedsigner"
 readme = "README.md"
 requires-python = ">=3.10"
-# PEP 440 local-version form of the fork version "0.8.7-plus.2" (see Controller.VERSION).
-# "0.8.7-plus.2" is not a valid PEP 440 version, and the OS build runs `pip install -e .`.
-version = "0.8.7+plus.2"
+# PEP 440 local-version form of the fork version "0.8.7-plus.3" (see Controller.VERSION).
+# "0.8.7-plus.3" is not a valid PEP 440 version, and the OS build runs `pip install -e .`.
+version = "0.8.7+plus.3"
 
 [project.urls]
 "Bug Tracker" = "https://github.com/SeedSigner/seedsigner/issues"
