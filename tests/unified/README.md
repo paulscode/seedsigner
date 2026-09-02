@@ -3,7 +3,7 @@
 Checks that this fork's signing produces Bitcoin Knots' unified opt-in
 signature hash, and that Knots accepts the result.
 
-`embit` is pinned to `privkeyio/embit@unified-sighash-v0.8.0`, which implements the
+`embit` is pinned to `paulscode/embit@unified-sighash-v0.8.0`, which implements the
 algorithm for all four script types.
 
 It is based on embit **v0.8.0**, the release this repo pins, not on embit
