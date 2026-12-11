@@ -1,4 +1,4 @@
-# SeedSigner Plus
+# SeedSigner Plus, with BLAKE2b replay protection
 
 <p align="center">
   <img src="docs/img/SeedSigner_Plus_Main_Photo.jpg" width="440" alt="A SeedSigner Plus showing the home screen on its 320x240 display">
