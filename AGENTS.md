@@ -18,7 +18,7 @@ building, releasing or syncing. This file is the summary.
   branch.
 * `dev` mirrors upstream's `dev`. Never commit to it. It does not contain the fork's
   changes.
-* `main` and the version-named branches (`0.8.8`, `0.5.0`, ...) are inherited from
+* `main` and the version-named branches (`0.8.7`, `0.5.0`, ...) are inherited from
   upstream and unused.
 * Releases are tags named `<upstream version>-plus.<n>`, e.g. `0.8.8-plus.1`. Plain
   version tags such as `0.8.8` are upstream's releases.
@@ -44,7 +44,6 @@ Every line that differs from upstream is a possible conflict at the next upstrea
 python3 -m venv .venv && source .venv/bin/activate
 # hash-locked files: nothing unhashed can share this invocation
 pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt
-pip install setuptools
 pip install -e .
 git submodule update --init src/seedsigner/resources/seedsigner-translations
 python setup.py compile_catalog   # required, or the l10n tests fail
@@ -69,7 +68,7 @@ Knots regtest node; they are not collected by `pytest` and are described in
   repo's PSBT test fixtures.
 * **The device's version is the git tag the image was built from.** There is no version
   string in the source since upstream 0.8.8; the OS build freezes the tag into
-  `version.json`. Build releases from the tag, not from `plus`. `version` in
+  `version.json`. Build releases from the tag, not from `plus`, and put no other tag on that commit. `version` in
   `pyproject.toml` is still set by hand, as `0.8.8+plus.1`, because it must be valid
   PEP 440.
 * **`requirements.txt` is hash-locked.** embit is pinned there as a commit archive URL
@@ -86,7 +85,7 @@ Knots regtest node; they are not collected by `pytest` and are described in
 * **The sighash code follows privkeyio.** `psbt_parser.py`, `psbt_views.py` and
   `psbt_screens.py` match
   [privkeyio/seedsigner](https://github.com/privkeyio/seedsigner/tree/unified-sighash),
-  and paulscode/embit matches privkeyio/embit. Take sighash changes from there instead
+  and paulscode/embit is privkeyio/embit plus one parsing bounds check. Take sighash changes from there instead
   of writing a variant here.
 
 ## Building and releasing

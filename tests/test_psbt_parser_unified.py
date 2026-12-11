@@ -70,9 +70,8 @@ class TestTrimCarriesTheDeclaredType:
 
 class TestSighashType:
     """PSBTParser.sighash_type decides what sign_with is asked for, from a value the
-    host supplies. Nothing on this device shows the hash type to the user, so a
-    transaction asking for one that does not commit to the outputs reviews as an
-    ordinary send. These pin which types this device will sign at all.
+    host supplies. A transaction asking for one that does not commit to the outputs
+    would otherwise review as an ordinary send. These pin which types this device will sign at all.
     """
     from embit.transaction import SIGHASH
 

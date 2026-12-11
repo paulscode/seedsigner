@@ -91,8 +91,10 @@ booted you can remove the card; by default nothing is written to it.
 
 ## Using replay protection
 
-The device does not choose the signature hash itself. It signs with whatever hash type the PSBT
-asks for, and signs the ordinary way if the PSBT does not ask. So you need a wallet that builds
+The device does not choose the signature hash itself. It opts in only when the PSBT asks for
+`SIGHASH_ALL` with the opt-in bit (`0x21`), signs the ordinary way if the PSBT does not ask, and
+refuses any other hash type. The approval screen says which it is about to do: "Unified sighash
+(0x21)" or "Standard sighash (0x01)". So you need a wallet that builds
 PSBTs requesting the opt-in, such as
 [Sparrow (BLAKE2b)](https://github.com/paulscode/sparrow/releases): turn it on per keystore under
 **Settings → Keystores → Replay protection → "Supported by this device"**.
@@ -106,8 +108,10 @@ PSBTs requesting the opt-in, such as
 | Sign with the unified opt-in hash type when the PSBT declares it, show the hash type on the approval screen, and refuse hash types that do not cover the whole transaction | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py`, `src/seedsigner/gui/screens/psbt_screens.py` |
 | `embit` taken from [paulscode/embit](https://github.com/paulscode/embit/tree/unified-sighash-v0.8.0), which implements the unified sighash | `requirements.txt`, and the OS build |
 
-Everything else is tests, version numbers and documentation. Both hardware settings remain in the
-Settings menu, with every upstream option, and settings persistence is untouched.
+The fork also carries one small fix waiting to be merged upstream, a limit on the number of parts
+an animated QR code can claim. Everything else is tests, version numbers and documentation. Both
+hardware settings remain in the Settings menu, with every upstream option, and settings
+persistence is untouched.
 
 Fork versions are `<upstream version>-plus.<n>`, for example `0.8.8-plus.1`. The device shows this
 version, so a fork image is easy to tell apart from an official one.

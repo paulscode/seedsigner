@@ -14,7 +14,8 @@ name = "seedsigner"
 readme = "README.md"
 requires-python = ">=3.10"
 # PEP 440 local-version form of the fork version "0.8.8-plus.1" (the release tag).
-# "0.8.8-plus.1" is not a valid PEP 440 version, and the OS build runs `pip install -e .`.
+# "0.8.8-plus.1" is not a valid PEP 440 version, and setuptools refuses to run without one
+# (the OS build runs `python3 setup.py compile_catalog`).
 version = "0.8.8+plus.1"
 
 [project.urls]

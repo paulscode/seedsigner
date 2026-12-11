@@ -2,7 +2,7 @@
 """Drive SeedSigner's own signing code against Bitcoin Knots.
 
 Uses SeedSigner's Seed/PSBTParser and embit's psbt.sign_with, the same call the
-app makes at psbt_views.py:543, and requires Knots to accept the result."""
+app makes in PSBTFinalizeView (psbt_views.py), and requires Knots to accept the result."""
 import os
 import sys
 

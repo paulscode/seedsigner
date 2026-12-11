@@ -135,8 +135,8 @@ a type on `PSBTParser.SIGNABLE_SIGHASH_TYPES`: undeclared, taproot's `DEFAULT`,
 and a bare `0x20` are never signed: the screens the user approves describe every input
 and output, and those hash types leave some of them out of the signature.
 `sighash_type()` must never return `None`, which embit reads as "sign each input with
-whatever it declares". Releases up to `0.8.7-plus.3` did forward the declared type and
-signed such PSBTs.
+whatever it declares". Release `0.8.7-plus.3` did forward the declared type and signed
+such PSBTs; `plus.1` and `plus.2` predate the sighash work and were not affected.
 
 Around that, `PSBTFinalizeView` does four more things:
 
@@ -157,8 +157,11 @@ This hardening, and the embit changes it relies on, come from
 [privkeyio/seedsigner](https://github.com/privkeyio/seedsigner/tree/unified-sighash) and
 [privkeyio/embit](https://github.com/privkeyio/embit/tree/unified-sighash-v0.8.0), where
 the unified sighash work for both projects is developed. The three source files above
-match privkeyio's branch at `3a517ca3`, and paulscode/embit's branch has the same tree
-as privkeyio's tag `v0.8.0-unified-sighash.4`. Check both when updating.
+match privkeyio's branch at `3a517ca3`. paulscode/embit's branch is privkeyio's tag
+`v0.8.0-unified-sighash.4` plus one commit of its own, which is not sighash work: it
+checks the leaf hash count of a taproot derivation field against the field's length,
+where stock embit builds a list of whatever size a short PSBT claims and runs the device
+out of memory. Check both when updating, and drop that commit if embit fixes it.
 `tests/test_flows_unified.py` and `tests/test_psbt_parser_unified.py` hold all of this
 in place.
 
@@ -175,7 +178,7 @@ these must agree for a release:
 | Location | Value | Why |
 | --- | --- | --- |
 | git tag | `0.8.8-plus.1` | The version the device displays, and the built image's filename (see below). |
-| `version` in `pyproject.toml` | `0.8.8+plus.1` | Must be a valid PEP 440 version, because the OS build runs `pip install -e .`. `0.8.8-plus.1` is not; `0.8.8+plus.1` is the equivalent local-version form. |
+| `version` in `pyproject.toml` | `0.8.8+plus.1` | Must be a valid PEP 440 version, or setuptools refuses to run, and the OS build runs `python3 setup.py compile_catalog`. `0.8.8-plus.1` is not valid; `0.8.8+plus.1` is the equivalent local-version form. |
 
 Since upstream 0.8.8 there is no version string in the source. `Controller.VERSION` is
 gone; `src/seedsigner/helpers/version.py` reads the version from git, and the OS build
@@ -185,7 +188,10 @@ only thing the device reads. Two consequences:
 * **Build release images from the tag**, with `--app-branch=<tag>` as shown under
   [Building an image](#building-an-image). The version name is the branch name if there
   is one, so an image built from the `plus` branch calls itself `plus`. Built from the
-  tag, it shows `v0.8.8-plus.1` on the opening screen and screensaver.
+  tag, it shows `v0.8.8-plus.1` on the opening screen.
+* **Put exactly one tag on the release commit.** The version is read with
+  `git tag --points-at`, and a second tag on the same commit (a release candidate, say)
+  ends up in the version name too.
 * **The OS builder must be based on seedsigner-os 0.8.8 or later.** An older builder
   never writes `version.json`, and the app raises at startup without it.
 
@@ -201,7 +207,7 @@ image is not an upstream release. That is upstream's behaviour and is left alone
 | `plus` | The fork. Default branch. Always the latest released fork code plus whatever is merged for the next release. |
 | `dev` | Untouched mirror of upstream's `dev`. Never commit to it. |
 | `feature/<name>` | Short-lived, cut from `plus`, merged back and deleted. |
-| `main`, `0.8.8`, `0.5.0`, ... | Inherited from upstream. Not used by the fork. |
+| `main`, `0.8.7`, `0.5.0`, ... | Inherited from upstream. Not used by the fork. |
 
 Versions live in tags (`0.8.8-plus.1`), not in branch names. Upstream's own release tags
 (`0.8.8`) are in this repo too.
@@ -216,7 +222,6 @@ sudo apt-get install libzbar0
 python3 -m venv .venv && source .venv/bin/activate
 # These three files are hash-locked. Nothing unhashed can share their pip invocation.
 pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt
-pip install setuptools
 pip install -e .
 
 git submodule update --init src/seedsigner/resources/seedsigner-translations
@@ -304,10 +309,16 @@ protection. Do not use it for releases.
 2. Run the tests.
 3. Tag and push:
    ```bash
-   git tag 0.8.8-plus.2
+   git tag -a 0.8.8-plus.2      # annotated, like the earlier release tags
    git push origin plus 0.8.8-plus.2
    ```
-4. Build the `pi0` and `pi02w` images from that tag, as above.
+4. Tag the OS builder with the same name, so the release notes can cite a ref that
+   later rebases of `unified-sighash` do not move:
+   ```bash
+   git -C ../seedsigner-os tag -a 0.8.8-plus.2 unified-sighash
+   git -C ../seedsigner-os push origin 0.8.8-plus.2
+   ```
+   Then build the `pi0` and `pi02w` images from the app tag, as above.
 5. Write and sign the checksums. Signing needs the maintainer's GPG key
    (`FF76 D484 3EBD 7FA0 6D92  DC0C B8AB 7B8E 7E28 0E1A`):
    ```bash
@@ -351,8 +362,11 @@ When the signing library needs to change:
 git remote add upstream https://github.com/SeedSigner/seedsigner.git   # once
 git fetch upstream --tags
 
-# Refresh the mirror of upstream's dev
+# Refresh the mirror of upstream's dev, and publish upstream's new release tag so that
+# `git diff <new-version>..plus` works from a clone of this repo. Name the tag in full:
+# upstream also has branches called 0.8.7 and so on.
 git push origin upstream/dev:dev
+git push origin refs/tags/<new-version>
 
 # Bring a new upstream release into the fork
 git checkout plus
