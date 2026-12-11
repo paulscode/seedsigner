@@ -17,6 +17,7 @@ This is an **unofficial** fork. Upstream SeedSigner remains authoritative.
 | Default camera rotation is 0 | `src/seedsigner/models/settings_definition.py` |
 | Signing names the hash type the PSBT declares when it is `SIGHASH_ALL` with or without the unified opt-in bit | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
 | `embit` comes from a fork that implements that signature hash | `requirements.txt`, and separately the OS build (see [Building an image](#building-an-image)) |
+| UR2 animated QR decoding rejects parts claiming more than 10,000 fragments. Carried from upstream PR [#970](https://github.com/SeedSigner/seedsigner/pull/970); drop it once upstream merges that | `src/seedsigner/helpers/ur2/fountain_decoder.py`, `tests/test_ur2_decoder.py` |
 
 Everything else in the fork is tests, version identification, and documentation. To see
 the whole delta against the upstream release the fork is based on:
