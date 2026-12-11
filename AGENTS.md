@@ -18,13 +18,13 @@ building, releasing or syncing. This file is the summary.
   branch.
 * `dev` mirrors upstream's `dev`. Never commit to it. It does not contain the fork's
   changes.
-* `main` and the version-named branches (`0.8.7`, `0.5.0`, ...) are inherited from
+* `main` and the version-named branches (`0.8.8`, `0.5.0`, ...) are inherited from
   upstream and unused.
-* Releases are tags named `<upstream version>-plus.<n>`, e.g. `0.8.7-plus.3`. Plain
-  version tags such as `0.8.7` are upstream's releases.
+* Releases are tags named `<upstream version>-plus.<n>`, e.g. `0.8.8-plus.1`. Plain
+  version tags such as `0.8.8` are upstream's releases.
 
-See exactly what the fork changes with `git diff 0.8.7..plus -- src requirements.txt pyproject.toml`
-(replace `0.8.7` with the upstream version the fork is currently based on).
+See exactly what the fork changes with `git diff 0.8.8..plus -- src requirements.txt pyproject.toml`
+(replace `0.8.8` with the upstream version the fork is currently based on).
 
 ## Keep the diff against upstream small
 
@@ -42,7 +42,9 @@ Every line that differs from upstream is a possible conflict at the next upstrea
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt setuptools
+# hash-locked files: nothing unhashed can share this invocation
+pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt
+pip install setuptools
 pip install -e .
 git submodule update --init src/seedsigner/resources/seedsigner-translations
 python setup.py compile_catalog   # required, or the l10n tests fail
@@ -65,19 +67,26 @@ Knots regtest node; they are not collected by `pytest` and are described in
   `python-embit.hash`.
 * **The embit fork is based on embit v0.8.0, not embit master.** Master rejects this
   repo's PSBT test fixtures.
-* **The version is written twice, in two forms**: `Controller.VERSION` in
-  `src/seedsigner/controller.py` is `0.8.7-plus.3`; `version` in `pyproject.toml` is
-  `0.8.7+plus.3`, because it must be valid PEP 440.
+* **The device's version is the git tag the image was built from.** There is no version
+  string in the source since upstream 0.8.8; the OS build freezes the tag into
+  `version.json`. Build releases from the tag, not from `plus`. `version` in
+  `pyproject.toml` is still set by hand, as `0.8.8+plus.1`, because it must be valid
+  PEP 440.
+* **`requirements.txt` is hash-locked.** embit is pinned there as a commit archive URL
+  with its sha256, not a `git+` URL.
 * **Do not release from `.github/workflows/build.yml`.** It is upstream's workflow and
   builds against upstream seedsigner-os, so the result has no replay protection.
 * **The device only opts in to the unified sighash when the PSBT asks.** Do not make it
   the default: a PSBT that does not declare a hash type must sign exactly as upstream
   does.
+* **The opt-in must not widen which hash types are signed.** `PSBTParser.sighash_type()`
+  names only `SIGHASH_ALL`/`DEFAULT`, with or without bit `0x20`, and never returns
+  `None`. Do not forward `NONE`, `SINGLE` or `ANYONECANPAY` from the PSBT to embit.
 
 ## Building and releasing
 
 The commands are in `docs/seedsigner_plus_fork.md` under "Building an image" and
-"Publishing a release". In outline: bump both version strings on `plus`, run the tests,
+"Publishing a release". In outline: bump the version in `pyproject.toml` on `plus`, run the tests,
 tag, build `pi0` and `pi02w` images with seedsigner-os (about an hour each, 20-30 GB of
 disk, Docker), write `SHA256SUMS`, sign it, and create the GitHub release.
 

@@ -15,14 +15,14 @@ This is an **unofficial** fork. Upstream SeedSigner remains authoritative.
 | --- | --- |
 | Default display is the 320x240 ST7789 panel | `src/seedsigner/models/settings_definition.py` |
 | Default camera rotation is 0 | `src/seedsigner/models/settings_definition.py` |
-| Signing uses the hash type the PSBT declares, which enables the unified opt-in signature hash | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
+| Signing names the hash type the PSBT declares when it is `SIGHASH_ALL` with or without the unified opt-in bit | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
 | `embit` comes from a fork that implements that signature hash | `requirements.txt`, and separately the OS build (see [Building an image](#building-an-image)) |
 
 Everything else in the fork is tests, version identification, and documentation. To see
 the whole delta against the upstream release the fork is based on:
 
 ```bash
-git diff 0.8.7..plus -- src requirements.txt pyproject.toml
+git diff 0.8.8..plus -- src requirements.txt pyproject.toml
 ```
 
 ## Hardware defaults
@@ -124,9 +124,18 @@ The work is split between two repositories:
   inputs declare, and `PSBTFinalizeView` passes it to `psbt.sign_with(...)`.
 
 The device does not decide to opt in. If the PSBT declares no hash type, or its inputs
-disagree, `sighash_type()` returns `None` and embit signs with its default, exactly as
-upstream does. A wallet has to build the PSBT asking for the opt-in;
+disagree, `sighash_type()` returns `SIGHASH.DEFAULT` and embit signs with its default,
+exactly as upstream does. A wallet has to build the PSBT asking for the opt-in;
 [Sparrow (BLAKE2b)](https://github.com/paulscode/sparrow/releases) does.
+
+Opting in must not widen which hash types get signed. `sighash_type()` only ever names
+`SIGHASH_ALL` (or taproot's `DEFAULT`), with or without the opt-in bit. Inputs that ask
+for `NONE`, `SINGLE` or `ANYONECANPAY` are left unsigned, as they are upstream: the
+screens the user approves describe every input and output, and those hash types leave
+some of them out of the signature. `sighash_type()` must never return `None`, which
+embit reads as "sign each input with whatever it declares". Releases up to
+`0.8.7-plus.3` did forward the declared type and signed such PSBTs.
+`TestSighashTypeSelection` in `tests/test_flows_unified.py` holds this in place.
 
 How this is verified, including the scripts that need a Bitcoin Knots regtest node, is in
 [tests/unified/README.md](../tests/unified/README.md).
@@ -135,16 +144,28 @@ How this is verified, including the scripts that need a Bitcoin Knots regtest no
 
 ## Version identification
 
-Fork releases are versioned `<upstream version>-plus.<n>`, e.g. `0.8.7-plus.3`. All three of
+Fork releases are versioned `<upstream version>-plus.<n>`, e.g. `0.8.8-plus.1`. Both of
 these must agree for a release:
 
 | Location | Value | Why |
 | --- | --- | --- |
-| `Controller.VERSION` in `src/seedsigner/controller.py` | `0.8.7-plus.3` | The version the device displays (screensaver). |
-| `version` in `pyproject.toml` | `0.8.7+plus.3` | Must be a valid PEP 440 version, because the OS build runs `pip install -e .`. `0.8.7-plus.3` is not; `0.8.7+plus.3` is the equivalent local-version form. |
-| git tag | `0.8.7-plus.3` | Also determines the built image's filename (see below). |
+| git tag | `0.8.8-plus.1` | The version the device displays, and the built image's filename (see below). |
+| `version` in `pyproject.toml` | `0.8.8+plus.1` | Must be a valid PEP 440 version, because the OS build runs `pip install -e .`. `0.8.8-plus.1` is not; `0.8.8+plus.1` is the equivalent local-version form. |
 
-No other version handling is touched.
+Since upstream 0.8.8 there is no version string in the source. `Controller.VERSION` is
+gone; `src/seedsigner/helpers/version.py` reads the version from git, and the OS build
+runs `tools/write_versionfile.py` to freeze it into `src/seedsigner/version.json`, the
+only thing the device reads. Two consequences:
+
+* **Build release images from the tag**, with `--app-branch=<tag>` as shown under
+  [Building an image](#building-an-image). The version name is the branch name if there
+  is one, so an image built from the `plus` branch calls itself `plus`. Built from the
+  tag, it shows `v0.8.8-plus.1` on the opening screen and screensaver.
+* **The OS builder must be based on seedsigner-os 0.8.8 or later.** An older builder
+  never writes `version.json`, and the app raises at startup without it.
+
+Settings → Version also shows the repo owner (`paulscode`) and the commit, because the
+image is not an upstream release. That is upstream's behaviour and is left alone.
 
 ---
 
@@ -155,10 +176,10 @@ No other version handling is touched.
 | `plus` | The fork. Default branch. Always the latest released fork code plus whatever is merged for the next release. |
 | `dev` | Untouched mirror of upstream's `dev`. Never commit to it. |
 | `feature/<name>` | Short-lived, cut from `plus`, merged back and deleted. |
-| `main`, `0.8.7`, `0.5.0`, ... | Inherited from upstream. Not used by the fork. |
+| `main`, `0.8.8`, `0.5.0`, ... | Inherited from upstream. Not used by the fork. |
 
-Versions live in tags (`0.8.7-plus.3`), not in branch names. Upstream's own release tags
-(`0.8.7`) are in this repo too.
+Versions live in tags (`0.8.8-plus.1`), not in branch names. Upstream's own release tags
+(`0.8.8`) are in this repo too.
 
 ---
 
@@ -168,7 +189,9 @@ Versions live in tags (`0.8.7-plus.3`), not in branch names. Upstream's own rele
 sudo apt-get install libzbar0
 
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt setuptools
+# These three files are hash-locked. Nothing unhashed can share their pip invocation.
+pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt
+pip install setuptools
 pip install -e .
 
 git submodule update --init src/seedsigner/resources/seedsigner-translations
@@ -189,7 +212,9 @@ Two test files guard the fork's own changes:
   shows up.
 * `tests/unified/test_vectors.py` and `tests/test_flows_unified.py` check the installed
   embit against 166 cross-implementation vectors and drive the whole signing flow with a
-  PSBT that requests the opt-in. If these fail, first check which embit is installed.
+  PSBT that requests the opt-in. `tests/test_flows_unified.py` also checks that no hash
+  type other than `SIGHASH_ALL`, with or without the opt-in bit, gets signed. If these
+  fail, first check which embit is installed.
 
 ---
 
@@ -199,8 +224,8 @@ An image is built from three repositories:
 
 | Repo | Ref | What it supplies |
 | --- | --- | --- |
-| [paulscode/seedsigner](https://github.com/paulscode/seedsigner) (this one) | a release tag, e.g. `0.8.7-plus.3` | The application |
-| [paulscode/seedsigner-os](https://github.com/paulscode/seedsigner-os) | branch `unified-sighash` | The OS builder: upstream seedsigner-os `0.8.7` with the embit package repointed |
+| [paulscode/seedsigner](https://github.com/paulscode/seedsigner) (this one) | a release tag, e.g. `0.8.8-plus.1` | The application |
+| [paulscode/seedsigner-os](https://github.com/paulscode/seedsigner-os) | branch `unified-sighash` | The OS builder: upstream seedsigner-os `0.8.8` with the embit package repointed |
 | [paulscode/embit](https://github.com/paulscode/embit) | a commit pinned by the OS builder | The signing library |
 
 > **`requirements.txt` in this repo does not decide which embit is on the device.** The OS
@@ -218,7 +243,7 @@ git checkout unified-sighash
 git submodule update --init --recursive
 
 export DOCKER_DEFAULT_PLATFORM=linux/amd64
-export FORK_TAG=0.8.7-plus.3
+export FORK_TAG=0.8.8-plus.1
 export BOARD_TYPE=pi0        # then again with pi02w
 
 SS_ARGS="--$BOARD_TYPE --app-repo=https://github.com/paulscode/seedsigner.git --app-branch=$FORK_TAG" \
@@ -228,7 +253,7 @@ SS_ARGS="--$BOARD_TYPE --app-repo=https://github.com/paulscode/seedsigner.git --
 `build.sh` names the output after the app branch/tag it was given and prints its SHA-256:
 
 ```
-images/seedsigner_os.0.8.7-plus.3.pi0.img
+images/seedsigner_os.0.8.8-plus.1.pi0.img
 ```
 
 A build takes roughly an hour per board and needs 20-30 GB of free disk.
@@ -248,28 +273,28 @@ protection. Do not use it for releases.
 
 ## Publishing a release
 
-1. On `plus`, set the new version in `Controller.VERSION` and `pyproject.toml`
+1. On `plus`, set the new version in `pyproject.toml`
    (see [Version identification](#version-identification)). Commit.
 2. Run the tests.
 3. Tag and push:
    ```bash
-   git tag 0.8.7-plus.4
-   git push origin plus 0.8.7-plus.4
+   git tag 0.8.8-plus.2
+   git push origin plus 0.8.8-plus.2
    ```
 4. Build the `pi0` and `pi02w` images from that tag, as above.
 5. Write and sign the checksums. Signing needs the maintainer's GPG key
    (`FF76 D484 3EBD 7FA0 6D92  DC0C B8AB 7B8E 7E28 0E1A`):
    ```bash
    cd images
-   sha256sum seedsigner_os.0.8.7-plus.4.*.img > SHA256SUMS
+   sha256sum seedsigner_os.0.8.8-plus.2.*.img > SHA256SUMS
    gpg --detach-sign --armor --output SHA256SUMS.asc SHA256SUMS
    ```
 6. Create the GitHub release from the tag, with both images, `SHA256SUMS` and
    `SHA256SUMS.asc` attached:
    ```bash
-   gh release create 0.8.7-plus.4 --repo paulscode/seedsigner --verify-tag \
-     --title "0.8.7-plus.4 — SeedSigner Plus (unofficial fork)" --notes-file notes.md \
-     seedsigner_os.0.8.7-plus.4.*.img SHA256SUMS SHA256SUMS.asc
+   gh release create 0.8.8-plus.2 --repo paulscode/seedsigner --verify-tag \
+     --title "0.8.8-plus.2 — SeedSigner Plus (unofficial fork)" --notes-file notes.md \
+     seedsigner_os.0.8.8-plus.2.*.img SHA256SUMS SHA256SUMS.asc
    ```
    Follow the previous release's notes for the format: the unofficial-fork warning first,
    then what changed, which image is for which board, how to verify, and the exact app
@@ -284,7 +309,10 @@ When the signing library needs to change:
 1. Commit to [paulscode/embit](https://github.com/paulscode/embit) on
    `unified-sighash-v0.8.0`. That branch is based on embit **v0.8.0**, not embit master;
    master rejects this repo's test fixtures.
-2. Put the new commit hash in this repo's `requirements.txt` and run the tests.
+2. Put the new commit hash in this repo's `requirements.txt`, together with the sha256
+   of that commit's archive (`curl -sL https://github.com/paulscode/embit/archive/<commit>.tar.gz | sha256sum`),
+   and run the tests. The file is hash-locked, so embit is pinned as a source archive
+   and not a `git+` URL, which pip cannot hash-check.
 3. Put the same hash in seedsigner-os, in
    `opt/external-packages/python-embit/python-embit.mk` (`PYTHON_EMBIT_VERSION`), and
    regenerate the checksum in `python-embit.hash` with the command given in that file.
@@ -302,7 +330,7 @@ git push origin upstream/dev:dev
 
 # Bring a new upstream release into the fork
 git checkout plus
-git merge <new-version>          # the upstream release tag, e.g. 0.8.8
+git merge <new-version>          # the upstream release tag, e.g. 0.8.9
 ```
 
 Where conflicts are likely, and how to resolve them:
@@ -312,14 +340,16 @@ Where conflicts are likely, and how to resolve them:
   `default_value`s.
 * `src/seedsigner/views/psbt_views.py`: keep
   `sighash=PSBTParser.sighash_type(psbt)` on the `sign_with` call.
-* `requirements.txt`: keep the pin to paulscode/embit. If upstream moved to a newer embit
+* `requirements.txt`: take upstream's file and replace its `embit==...` entry with the
+  fork's hashed archive entry. If upstream moved to a newer embit
   release, the embit fork has to be rebased onto that release first, and seedsigner-os
   updated to match (see [Changing embit](#changing-embit)).
 * `README.md`: keep the fork's version (`git checkout --ours README.md`). It is written
   for SeedSigner Plus users and does not follow upstream's README. Skim upstream's changes
   for anything worth carrying over, such as a new feature or supported wallet.
-* `src/seedsigner/controller.py`, `pyproject.toml`: set the version to
-  `<new-version>-plus.1` / `<new-version>+plus.1`.
+* `pyproject.toml`: set the version to `<new-version>+plus.1`.
+* `src/seedsigner/resources/seedsigner-translations`: a submodule. Take upstream's
+  commit and run `git submodule update --init` on it.
 
 Then rebase paulscode/seedsigner-os's `unified-sighash` branch onto the seedsigner-os
 release that matches the new upstream version, run the tests, and publish

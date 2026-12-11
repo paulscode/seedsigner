@@ -103,13 +103,13 @@ PSBTs requesting the opt-in, such as
 | --- | --- |
 | Default display `st7789_240x240` → `st7789_320x240` | `src/seedsigner/models/settings_definition.py` |
 | Default camera rotation `180` → `0` | `src/seedsigner/models/settings_definition.py` |
-| Sign with the hash type the PSBT declares | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
+| Sign with the unified opt-in hash type when the PSBT declares it | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
 | `embit` taken from [paulscode/embit](https://github.com/paulscode/embit/tree/unified-sighash-v0.8.0), which implements the unified sighash | `requirements.txt`, and the OS build |
 
 Everything else is tests, version numbers and documentation. Both hardware settings remain in the
 Settings menu, with every upstream option, and settings persistence is untouched.
 
-Fork versions are `<upstream version>-plus.<n>`, for example `0.8.7-plus.3`. The device shows this
+Fork versions are `<upstream version>-plus.<n>`, for example `0.8.8-plus.1`. The device shows this
 version, so a fork image is easy to tell apart from an official one.
 
 ## For developers
