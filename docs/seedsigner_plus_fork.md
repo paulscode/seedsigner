@@ -1,8 +1,9 @@
 # SeedSigner Plus fork
 
 This document describes what this fork of
-[SeedSigner](https://github.com/SeedSigner/seedsigner) changes, how images are built from
-it, and how it is kept in sync with upstream.
+[SeedSigner](https://github.com/SeedSigner/seedsigner) changes and why, how its branches
+are organised, how to test it, how images are built and released, and how it is kept in
+sync with upstream.
 
 This is an **unofficial** fork. Upstream SeedSigner remains authoritative.
 
@@ -10,8 +11,23 @@ This is an **unofficial** fork. Upstream SeedSigner remains authoritative.
 
 ## What this fork changes
 
-Two `SettingsEntry.default_value`s in
-`src/seedsigner/models/settings_definition.py`, and nothing else:
+| Change | Files |
+| --- | --- |
+| Default display is the 320x240 ST7789 panel | `src/seedsigner/models/settings_definition.py` |
+| Default camera rotation is 0 | `src/seedsigner/models/settings_definition.py` |
+| Signing uses the hash type the PSBT declares, which enables the unified opt-in signature hash | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
+| `embit` comes from a fork that implements that signature hash | `requirements.txt`, and separately the OS build (see [Building an image](#building-an-image)) |
+
+Everything else in the fork is tests, version identification, and documentation. To see
+the whole delta against the upstream release the fork is based on:
+
+```bash
+git diff 0.8.7..plus -- src requirements.txt pyproject.toml
+```
+
+## Hardware defaults
+
+Two `SettingsEntry.default_value`s:
 
 ```
 - default_value=SettingsConstants.DISPLAY_CONFIGURATION__ST7789__240x240
@@ -20,8 +36,6 @@ Two `SettingsEntry.default_value`s in
 - default_value=SettingsConstants.CAMERA_ROTATION__180
 + default_value=SettingsConstants.CAMERA_ROTATION__0
 ```
-
-Everything else in the fork is tests, version identification, and documentation.
 
 ### `display_config`: 240x240 -> 320x240
 
@@ -45,7 +59,7 @@ Image.open(stream).rotate(90 + self._camera_rotation)
 so upstream's `180` produces an effective 270° and this fork's `0` produces an effective
 90° — exactly 180° apart, which is what turns the image right side up.
 
-### What it deliberately does *not* do
+### What the hardware defaults deliberately do *not* do
 
 * It does not enable persistent settings by default.
 * It does not create or write a `settings.json` at image-build time or at startup.
@@ -93,116 +107,223 @@ image: change the setting in the menu, check the result, and reboot to discard i
 
 ---
 
+## Replay protection: the unified opt-in signature hash
+
+Bitcoin's mainnet split in August 2026. A signature made the ordinary way is valid under
+both sets of rules, so a transaction signed for one chain can be replayed on the other.
+The unified opt-in signature hash (hash type bit `0x20`,
+[Bitcoin Knots PR #357](https://github.com/bitcoinknots/bitcoin/pull/357)) commits to a
+message a pre-fork node cannot reconstruct, so a signature that opts in is invalid there.
+
+The work is split between two repositories:
+
+* **[paulscode/embit](https://github.com/paulscode/embit/tree/unified-sighash-v0.8.0)**,
+  branch `unified-sighash-v0.8.0`, computes the signature hash. It is embit v0.8.0 plus
+  the algorithm for bare/P2SH, segwit v0, taproot key path and tapscript inputs.
+* **This repo** asks for it. `PSBTParser.sighash_type()` reads the hash type the PSBT's
+  inputs declare, and `PSBTFinalizeView` passes it to `psbt.sign_with(...)`.
+
+The device does not decide to opt in. If the PSBT declares no hash type, or its inputs
+disagree, `sighash_type()` returns `None` and embit signs with its default, exactly as
+upstream does. A wallet has to build the PSBT asking for the opt-in;
+[Sparrow (BLAKE2b)](https://github.com/paulscode/sparrow/releases) does.
+
+How this is verified, including the scripts that need a Bitcoin Knots regtest node, is in
+[tests/unified/README.md](../tests/unified/README.md).
+
+---
+
 ## Version identification
 
-Fork releases are versioned `<upstream version>-plus.<n>`, e.g. `0.8.7-plus.2`.
+Fork releases are versioned `<upstream version>-plus.<n>`, e.g. `0.8.7-plus.3`. All three of
+these must agree for a release:
 
 | Location | Value | Why |
 | --- | --- | --- |
-| `Controller.VERSION` | `0.8.7-plus.2` | The version the device displays (screensaver). |
-| `pyproject.toml` | `0.8.7+plus.2` | Must be a valid PEP 440 version, because the OS build runs `pip install -e .`. `0.8.7-plus.2` is not; `0.8.7+plus.2` is the equivalent local-version form. |
-| git tag | `0.8.7-plus.2` | Also determines the built image's filename (see below). |
+| `Controller.VERSION` in `src/seedsigner/controller.py` | `0.8.7-plus.3` | The version the device displays (screensaver). |
+| `version` in `pyproject.toml` | `0.8.7+plus.3` | Must be a valid PEP 440 version, because the OS build runs `pip install -e .`. `0.8.7-plus.3` is not; `0.8.7+plus.3` is the equivalent local-version form. |
+| git tag | `0.8.7-plus.3` | Also determines the built image's filename (see below). |
 
-No other version handling is touched, so reproducible builds and the upstream CI workflow
-continue to work unmodified.
+No other version handling is touched.
+
+---
+
+## Branches
+
+| Branch | Role |
+| --- | --- |
+| `plus` | The fork. Default branch. Always the latest released fork code plus whatever is merged for the next release. |
+| `dev` | Untouched mirror of upstream's `dev`. Never commit to it. |
+| `feature/<name>` | Short-lived, cut from `plus`, merged back and deleted. |
+| `main`, `0.8.7`, `0.5.0`, ... | Inherited from upstream. Not used by the fork. |
+
+Versions live in tags (`0.8.7-plus.3`), not in branch names. Upstream's own release tags
+(`0.8.7`) are in this repo too.
+
+---
+
+## Running the tests
+
+```bash
+sudo apt-get install libzbar0
+
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt setuptools
+pip install -e .
+
+git submodule update --init src/seedsigner/resources/seedsigner-translations
+python setup.py compile_catalog   # required, or the l10n tests fail
+
+pytest
+```
+
+The same suite runs on GitHub for every push and pull request
+(`.github/workflows/tests.yml`).
+
+Two test files guard the fork's own changes:
+
+* `tests/test_plus_defaults.py` asserts both default values, that the other display and
+  rotation options survive, that both settings are still reachable in the UI, that the
+  display default resolves to an ST7789 at 320x240, and that the camera default lands 180°
+  from upstream's. If upstream restructures display or camera handling, this is where it
+  shows up.
+* `tests/unified/test_vectors.py` and `tests/test_flows_unified.py` check the installed
+  embit against 166 cross-implementation vectors and drive the whole signing flow with a
+  PSBT that requests the opt-in. If these fail, first check which embit is installed.
 
 ---
 
 ## Building an image
 
-This fork uses the upstream [seedsigner-os](https://github.com/SeedSigner/seedsigner-os)
-reproducible build process unmodified. The only difference from the upstream instructions
-is that `--app-repo` points at this fork.
+An image is built from three repositories:
+
+| Repo | Ref | What it supplies |
+| --- | --- | --- |
+| [paulscode/seedsigner](https://github.com/paulscode/seedsigner) (this one) | a release tag, e.g. `0.8.7-plus.3` | The application |
+| [paulscode/seedsigner-os](https://github.com/paulscode/seedsigner-os) | branch `unified-sighash` | The OS builder: upstream seedsigner-os `0.8.7` with the embit package repointed |
+| [paulscode/embit](https://github.com/paulscode/embit) | a commit pinned by the OS builder | The signing library |
+
+> **`requirements.txt` in this repo does not decide which embit is on the device.** The OS
+> build deletes it and installs embit as a system package, from
+> `opt/external-packages/python-embit/python-embit.mk` in seedsigner-os.
+> `requirements.txt` only governs tests and local development. The two pins must name the
+> same embit commit.
+
+Build one board at a time:
 
 ```bash
-git clone --recursive https://github.com/SeedSigner/seedsigner-os.git
+git clone --recursive https://github.com/paulscode/seedsigner-os.git
 cd seedsigner-os
-
-# Match the seedsigner-os release to the upstream SeedSigner version this fork is based on
-git checkout v0.8.7
+git checkout unified-sighash
 git submodule update --init --recursive
 
 export DOCKER_DEFAULT_PLATFORM=linux/amd64
-export BOARD_TYPE=pi0
-export FORK_TAG=0.8.7-plus.2
+export FORK_TAG=0.8.7-plus.3
+export BOARD_TYPE=pi0        # then again with pi02w
 
 SS_ARGS="--$BOARD_TYPE --app-repo=https://github.com/paulscode/seedsigner.git --app-branch=$FORK_TAG" \
   docker compose up --force-recreate --build
 ```
 
-`build.sh` names the output after the app branch/tag it was given, so this produces:
+`build.sh` names the output after the app branch/tag it was given and prints its SHA-256:
 
 ```
-images/seedsigner_os.0.8.7-plus.2.pi0.img
+images/seedsigner_os.0.8.7-plus.3.pi0.img
 ```
 
-and prints its SHA-256 on completion. Builds take roughly 25 minutes to 2.5 hours and need
-20-30 GB of free disk.
+A build takes roughly an hour per board and needs 20-30 GB of free disk.
 
-The exact source commit, build command, output filename, and SHA-256 for each published
-image are recorded in that image's
-[GitHub Release](https://github.com/paulscode/seedsigner/releases).
+| Board target | Hardware |
+| --- | --- |
+| `pi0` | Pi Zero, Pi Zero W. SeedSigner Plus on a Pi Zero v1.3 uses this. |
+| `pi02w` | Pi Zero 2 W, Pi 3 |
 
-`pi0` is the correct target for SeedSigner Plus (Raspberry Pi Zero v1.3). Other board
-targets from the upstream table work the same way, but are not what this fork is for.
+These are different architectures (ARMv6 and ARMv8); the images are not interchangeable.
+
+The "Build" GitHub workflow in this repo (`.github/workflows/build.yml`) is upstream's. It
+builds against upstream seedsigner-os, so its images contain stock embit and no replay
+protection. Do not use it for releases.
+
+---
+
+## Publishing a release
+
+1. On `plus`, set the new version in `Controller.VERSION` and `pyproject.toml`
+   (see [Version identification](#version-identification)). Commit.
+2. Run the tests.
+3. Tag and push:
+   ```bash
+   git tag 0.8.7-plus.4
+   git push origin plus 0.8.7-plus.4
+   ```
+4. Build the `pi0` and `pi02w` images from that tag, as above.
+5. Write and sign the checksums. Signing needs the maintainer's GPG key
+   (`FF76 D484 3EBD 7FA0 6D92  DC0C B8AB 7B8E 7E28 0E1A`):
+   ```bash
+   cd images
+   sha256sum seedsigner_os.0.8.7-plus.4.*.img > SHA256SUMS
+   gpg --detach-sign --armor --output SHA256SUMS.asc SHA256SUMS
+   ```
+6. Create the GitHub release from the tag, with both images, `SHA256SUMS` and
+   `SHA256SUMS.asc` attached:
+   ```bash
+   gh release create 0.8.7-plus.4 --repo paulscode/seedsigner --verify-tag \
+     --title "0.8.7-plus.4 — SeedSigner Plus (unofficial fork)" --notes-file notes.md \
+     seedsigner_os.0.8.7-plus.4.*.img SHA256SUMS SHA256SUMS.asc
+   ```
+   Follow the previous release's notes for the format: the unofficial-fork warning first,
+   then what changed, which image is for which board, how to verify, and the exact app
+   tag, embit commit and seedsigner-os ref the images were built from.
+
+---
+
+## Changing embit
+
+When the signing library needs to change:
+
+1. Commit to [paulscode/embit](https://github.com/paulscode/embit) on
+   `unified-sighash-v0.8.0`. That branch is based on embit **v0.8.0**, not embit master;
+   master rejects this repo's test fixtures.
+2. Put the new commit hash in this repo's `requirements.txt` and run the tests.
+3. Put the same hash in seedsigner-os, in
+   `opt/external-packages/python-embit/python-embit.mk` (`PYTHON_EMBIT_VERSION`), and
+   regenerate the checksum in `python-embit.hash` with the command given in that file.
 
 ---
 
 ## Keeping the fork up to date
 
-The goal is to keep the customization small enough that it never meaningfully conflicts.
-
-**Structure:**
-
-* `upstream` = `https://github.com/SeedSigner/seedsigner.git` (authoritative)
-* `origin` = `https://github.com/paulscode/seedsigner.git` (this fork)
-* One branch per upstream release: `plus-default-display-v<version>`
-* One tag per fork release: `<upstream version>-plus.<n>`
-
-**When upstream publishes a new release:**
-
 ```bash
+git remote add upstream https://github.com/SeedSigner/seedsigner.git   # once
 git fetch upstream --tags
 
-# Branch from the new upstream tag
-git checkout -b plus-default-display-v<new-version> <new-version>
+# Refresh the mirror of upstream's dev
+git push origin upstream/dev:dev
 
-# Replay this fork's commits onto it
-git cherry-pick <defaults-commits> <tests-commit> <version-commit> <docs-commit>
+# Bring a new upstream release into the fork
+git checkout plus
+git merge <new-version>          # the upstream release tag, e.g. 0.8.8
 ```
 
-The only commits that touch shared code are the two default-value changes, and between
-them they touch two `default_value=` lines in
-`src/seedsigner/models/settings_definition.py`. They will conflict only if upstream edits
-those same `SettingsEntry` definitions — most likely because upstream changed its own
-defaults or renamed the constants. In either case the resolution is obvious: keep
-`DISPLAY_CONFIGURATION__ST7789__320x240` and `CAMERA_ROTATION__0` as the `default_value`s.
+Where conflicts are likely, and how to resolve them:
 
-Then:
+* `src/seedsigner/models/settings_definition.py`: keep
+  `DISPLAY_CONFIGURATION__ST7789__320x240` and `CAMERA_ROTATION__0` as the
+  `default_value`s.
+* `src/seedsigner/views/psbt_views.py`: keep
+  `sighash=PSBTParser.sighash_type(psbt)` on the `sign_with` call.
+* `requirements.txt`: keep the pin to paulscode/embit. If upstream moved to a newer embit
+  release, the embit fork has to be rebased onto that release first, and seedsigner-os
+  updated to match (see [Changing embit](#changing-embit)).
+* `README.md`: keep the fork's version (`git checkout --ours README.md`). It is written
+  for SeedSigner Plus users and does not follow upstream's README. Skim upstream's changes
+  for anything worth carrying over, such as a new feature or supported wallet.
+* `src/seedsigner/controller.py`, `pyproject.toml`: set the version to
+  `<new-version>-plus.1` / `<new-version>+plus.1`.
 
-1. Bump `Controller.VERSION` to `<new-version>-plus.1` and `pyproject.toml` to
-   `<new-version>+plus.1`.
-2. Run the test suite. `tests/test_plus_defaults.py` is the guard — it asserts both default
-   values, that the other display and rotation options survive, that both settings are
-   still reachable in the UI, that the display default resolves to an ST7789 at 320x240,
-   and that the camera default lands 180° from upstream's. If upstream restructures display
-   or camera handling, that file is where it will show up.
-3. Push the branch, tag `<new-version>-plus.1`, build the `pi0` image, and publish a
-   release with the image and its SHA-256.
+Then rebase paulscode/seedsigner-os's `unified-sighash` branch onto the seedsigner-os
+release that matches the new upstream version, run the tests, and publish
+`<new-version>-plus.1`.
 
-If upstream ever ships a first-class way to select a hardware profile at build time, or
-makes the Plus display the default itself, this fork should be retired rather than carried
-forward.
-
-### Running the tests
-
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt -r tests/requirements.txt setuptools
-pip install -e .
-
-git submodule update --init --recursive
-python setup.py compile_catalog   # required, or the l10n tests fail
-
-pytest
-```
+If upstream ever ships the Plus hardware defaults or the unified signature hash itself,
+drop the corresponding change from this fork rather than carrying it forward.

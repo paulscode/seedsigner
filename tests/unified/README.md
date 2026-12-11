@@ -33,7 +33,7 @@ signature verification failure, not `missing-inputs`.
 ## seedsigner_knots_e2e.py
 
 The same, through SeedSigner's own code: its `Seed` and `PSBTParser`, and the
-exact `psbt.sign_with(root)` call the app makes in `psbt_views.py`. Asserts the
+`psbt.sign_with(...)` call the app makes in `psbt_views.py`. Asserts the
 hash type byte is `0x21` and that Knots mines the result.
 
 The node-driven scripts need a Knots build and run from its functional test
