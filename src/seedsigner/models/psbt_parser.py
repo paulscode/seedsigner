@@ -1376,16 +1376,31 @@ class PSBTParser():
 
     @staticmethod
     def sighash_type(tx):
-        """The hash type every input of this PSBT asks for, or None if the PSBT
-        does not say and embit should use its default.
+        """The hash type to name when signing this PSBT.
 
-        Returns None when inputs disagree, so signing falls back to the default
-        rather than applying one input's choice to another's.
+        Returns the type every input declares, but only when that type signs all
+        inputs and all outputs: SIGHASH_ALL (or DEFAULT), with or without the unified
+        opt-in bit. Anything else returns SIGHASH.DEFAULT, embit's own default, so the
+        PSBT signs exactly as it does upstream: inputs asking for NONE, SINGLE or
+        ANYONECANPAY are left unsigned, because the outputs the user approved on
+        screen would not be covered by the signature.
+
+        Never returns None. embit reads None as "sign each input with whatever it
+        declares", which would hand the choice back to the PSBT.
         """
+        from embit.transaction import SIGHASH
+
+        # The unified opt-in bit; absent from an embit without the unified sighash
+        unified = getattr(SIGHASH, "UNIFIED", 0)
+
         declared = {inp.sighash_type for inp in tx.inputs}
         if len(declared) != 1:
-            return None
-        return declared.pop()
+            return SIGHASH.DEFAULT
+
+        sighash = declared.pop()
+        if sighash is None or (sighash & ~unified) not in (SIGHASH.DEFAULT, SIGHASH.ALL):
+            return SIGHASH.DEFAULT
+        return sighash
 
     @staticmethod
     def sig_count(tx):
