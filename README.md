@@ -52,7 +52,8 @@ Everything official SeedSigner does, on the larger screen:
 
 General usage is the same as official SeedSigner, so its guides at
 [seedsigner.com](https://seedsigner.com) apply, apart from downloads and verification, which are
-described below.
+described below. Questions about this firmware in particular are answered, with screenshots, in
+the [questions and answers](docs/seedsigner_plus_faq.md).
 
 ## Download and verify
 
@@ -96,8 +97,25 @@ The device does not choose the signature hash itself. It opts in only when the P
 refuses any other hash type. The approval screen says which it is about to do: "Unified sighash
 (0x21)" or "Standard sighash (0x01)". So you need a wallet that builds
 PSBTs requesting the opt-in, such as
-[Sparrow (BLAKE2b)](https://github.com/paulscode/sparrow/releases): turn it on per keystore under
-**Settings → Keystores → Replay protection → "Supported by this device"**.
+[Sparrow (BLAKE2b)](https://github.com/paulscode/sparrow/releases): tick the **Replay protection**
+option on each keystore, in the wallet's **Settings** tab.
+
+The questions and answers show
+[both approval screens](docs/seedsigner_plus_faq.md#what-is-the-grey-line-on-the-approval-screen)
+and explain
+[what to do if the screen says "Standard" when you expected "Unified"](docs/seedsigner_plus_faq.md#i-asked-for-replay-protection-but-the-screen-says-standard).
+
+## Questions and answers
+
+[docs/seedsigner_plus_faq.md](docs/seedsigner_plus_faq.md) answers the questions that come up most,
+with the screens the device shows. Some of them:
+
+* [How do I tell which firmware my device is running?](docs/seedsigner_plus_faq.md#how-do-i-tell-which-firmware-my-device-is-running)
+* [Do I need to update?](docs/seedsigner_plus_faq.md#do-i-need-to-update)
+* [Are the 0.8.8 advisories (H1, M1 to M5) fixed here?](docs/seedsigner_plus_faq.md#are-the-088-advisories-h1-m1-to-m5-fixed-here)
+* [I compare the change address in my wallet and on the device. Is that enough?](docs/seedsigner_plus_faq.md#i-compare-the-change-address-in-my-wallet-and-on-the-device-is-that-enough)
+* [How do I make a multisig descriptor I can trust?](docs/seedsigner_plus_faq.md#how-do-i-make-a-descriptor-i-can-trust)
+* [Why does the device say "Cannot Sign"?](docs/seedsigner_plus_faq.md#why-does-the-device-say-cannot-sign)
 
 ## What is changed from upstream SeedSigner
 
@@ -124,6 +142,8 @@ version, so a fork image is easy to tell apart from an official one.
   the branches, how to run the tests, how to build and publish an image, and how to pull in a new
   upstream release.
 * [AGENTS.md](AGENTS.md) is the short version of the same, for coding agents.
+* [docs/seedsigner_plus_faq.md](docs/seedsigner_plus_faq.md) is the user-facing questions and
+  answers. Add to it when a question comes up more than once.
 
 ## Credits and licence
 

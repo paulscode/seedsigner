@@ -33,6 +33,10 @@ Every line that differs from upstream is a possible conflict at the next upstrea
 * Do not reformat, rename or tidy upstream code.
 * `README.md` is the exception: it is entirely the fork's, written for SeedSigner Plus
   users, and does not follow upstream's README. Keep it about the Plus.
+* `docs/seedsigner_plus_faq.md` is the fork's user-facing FAQ, with real screenshots in
+  `docs/img/plus_faq/`. Add user questions there, written for someone who does not read
+  code. "The questions and answers" in `docs/seedsigner_plus_fork.md` says how to retake
+  the screenshots at 320x240.
 * Put fork tests in their own files (`tests/test_plus_defaults.py`, `tests/unified/`,
   `tests/test_flows_unified.py`, `tests/test_psbt_parser_unified.py`) instead of adding to upstream test files.
 * Do not hard-code screen dimensions or camera rotation; the fork only changes defaults

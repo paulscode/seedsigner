@@ -7,6 +7,9 @@ sync with upstream.
 
 This is an **unofficial** fork. Upstream SeedSigner remains authoritative.
 
+This document is for people who work on the fork. Questions from people who use the device are
+answered in [seedsigner_plus_faq.md](seedsigner_plus_faq.md).
+
 ---
 
 ## What this fork changes
@@ -338,6 +341,44 @@ protection. Do not use it for releases.
    tag, embit commit and seedsigner-os ref the images were built from.
 
 ---
+
+## The questions and answers
+
+[seedsigner_plus_faq.md](seedsigner_plus_faq.md) is the fork's user-facing FAQ, linked from the
+README. Like the README it is entirely the fork's, so it never conflicts with upstream. Add a
+question when one comes up more than once, under the section it belongs to, and add it to the list
+at the top of the file. Write for someone who uses the device and does not read code. Link to a
+question by its heading anchor; the README does, so if you reword a heading,
+search for its old anchor.
+
+Its screenshots are in `docs/img/plus_faq/`. They are the real screens, produced by upstream's
+screenshot generator, which renders at 240x240 unless told otherwise. To render at the Plus's
+size:
+
+```bash
+# Temporary: do not commit this change. Upstream owns the file.
+sed -i 's/renderer.canvas_width = 240/renderer.canvas_width = 320/' tests/screenshot_generator/utils.py
+pytest tests/screenshot_generator/generator.py --locale en
+git checkout tests/screenshot_generator/utils.py
+```
+
+The images land in `seedsigner-screenshots/en/`, grouped by the module the View is in. Copy the
+ones you need into `docs/img/plus_faq/` under a name that says what the screen is, then delete the
+rest; `seedsigner-screenshots` is a submodule path, so restore it with
+`git checkout -- seedsigner-screenshots` afterwards.
+
+Three of the screens in the FAQ are not what the generator renders from a development checkout,
+and need a temporary edit to `tests/screenshot_generator/generator.py` as well:
+
+* The opening and Version screens show the checkout's branch. Change the values in
+  `mock_version_to_most_recent_release` to the release's name, `paulscode`, and its commit.
+* "Unified sighash (0x21)" needs a `PSBTFinalizeView` entry whose context manager patches
+  `PSBTParser.screen_sighash_type` to return `(0x21, None)`.
+* The second "Cannot Sign" screen needs a `PSBTUnsignableSighashView` entry with
+  `dict(reason="mixed")`.
+
+Retake a screenshot when its screen changes. After an upstream merge, the change, descriptor and
+warning screens are the ones to compare.
 
 ## Changing embit
 
