@@ -1293,10 +1293,21 @@ class PSBTFinalizeView(View):
         if not psbt_parser:
             # Should not be able to get here
             return Destination(MainMenuView)
-        
+
+        # One decision, made in PSBTParser so this view and the tests cannot describe
+        # different behaviour. None means there is nothing honest to put on the screen:
+        # an input this seed holds would be skipped, leaving the transaction signed in
+        # part, or the inputs do not reduce to a single type.
+        shown_sighash, refused_because = PSBTParser.screen_sighash_type(
+            psbt, psbt_parser.seed, psbt_parser.network
+        )
+        if shown_sighash is None:
+            return Destination(PSBTUnsignableSighashView, view_args=dict(reason=refused_because))
+
         selected_menu_num = self.run_screen(
             PSBTFinalizeScreen,
-            button_data=[self.APPROVE_PSBT]
+            button_data=[self.APPROVE_PSBT],
+            sighash_type=shown_sighash,
         )
 
         if selected_menu_num == RET_CODE__BACK_BUTTON:
@@ -1305,12 +1316,48 @@ class PSBTFinalizeView(View):
         else:
             # Sign PSBT
             sig_cnt = PSBTParser.sig_count(psbt)
-            # Name the hash type the PSBT asks for rather than relying on the
-            # signer's default. The unified opt-in selects a signature hash
-            # algorithm, so which one gets used is worth stating here rather
-            # than inheriting from whichever embit happens to be installed.
-            psbt.sign_with(psbt_parser.root, sighash=PSBTParser.sighash_type(psbt))
-            trimmed_psbt = PSBTParser.trim(psbt)
+
+            try:
+                # Signed on a copy. The PSBT comes off a QR from a host this device does
+                # not trust, and signing mutates the inputs in place as it goes, so a
+                # malformed one that raises partway through would otherwise leave a
+                # half-signed object on the controller for whatever runs next. The round
+                # trip is inside the try for the same reason the signing is.
+                signing_psbt = PSBT.parse(psbt.serialize())
+                # Name the hash type the PSBT asks for rather than relying on the
+                # signer's default. The unified opt-in selects a signature hash
+                # algorithm, so which one gets used is worth stating here rather
+                # than inheriting from whichever embit happens to be installed.
+                before = PSBTParser.signed_hash_types(psbt)
+                signing_psbt.sign_with(psbt_parser.root, sighash=PSBTParser.sighash_type(psbt))
+            except Exception as e:
+                # Any failure here is a property of the PSBT, which is untrusted input,
+                # rather than of the seed. Logged so a genuine defect is still visible.
+                logger.exception("signing raised on a PSBT the user had approved: %s", e)
+                return Destination(PSBTUnsignableTransactionView)
+
+            # The screen made a claim; this is where it is held to it. sign_with also
+            # signs inputs it matches by finding the root key inside a script, with no
+            # derivation to predict from, so what was produced is read back off the
+            # signatures rather than worked out in advance. Nothing reaches the QR unless
+            # every signature this call added carries the byte the user was shown.
+            # Compared by signature, not by which slots are occupied. A host can plant
+            # a signature in any slot this device is about to fill, and matching on the
+            # slot alone would then read the real one as something that was already
+            # there and never check it.
+            added = {
+                where: hash_type
+                for where, (hash_type, raw) in PSBTParser.signed_hash_types(signing_psbt).items()
+                if before.get(where, (None, None))[1] != raw
+            }
+            if set(added.values()) - {shown_sighash}:
+                logger.error(
+                    "signed hash types %s do not match the %s shown to the user",
+                    sorted(set(added.values())), hex(shown_sighash),
+                )
+                return Destination(PSBTUnsignableTransactionView)
+
+            trimmed_psbt = PSBTParser.trim(signing_psbt)
 
             if sig_cnt == PSBTParser.sig_count(trimmed_psbt):
                 # Signing failed / didn't do anything
@@ -1336,6 +1383,61 @@ class PSBTSignedQRDisplayView(View):
 
         # We're done with this PSBT. Route back to MainMenuView, which clears all
         # ephemeral data (except in-memory seeds).
+        return Destination(MainMenuView, clear_history=True)
+
+
+
+class PSBTUnsignableTransactionView(View):
+    """Signing raised on a PSBT the user had already approved.
+
+    Kept separate from PSBTSigningErrorView, which offers a different seed. The failure
+    is a property of the transaction, so walking the user through every seed on the
+    device would hit the same failure each time while telling them their seeds are at
+    fault.
+    """
+    def run(self):
+        self.run_screen(
+            WarningScreen,
+            title=_("Transaction Error"),
+            status_icon_name=SeedSignerIconConstants.WARNING,
+            status_headline=_("Cannot Sign"),
+            text=_("This transaction could not be signed. Nothing was signed and nothing was sent."),
+            show_back_button=False,
+            button_data=[ButtonOption("Done")],
+        )
+        return Destination(MainMenuView, clear_history=True)
+
+
+
+class PSBTUnsignableSighashView(View):
+    """There is no single signature hash type that honestly describes this transaction.
+
+    Two different situations, and the user is told which. Either an input this seed
+    holds declares a type the device will not ask for, so signing would leave that input
+    unsigned while the signature count still rose; or every input would be signed, but
+    with types no one label covers, so the approval screen could not name what was about
+    to happen.
+    """
+    def __init__(self, reason: str = None):
+        super().__init__()
+        self.reason = reason
+
+
+    def run(self):
+        if self.reason == PSBTParser.REFUSED_MIXED:
+            text = _("This transaction's inputs ask to be signed in different ways, so this device cannot tell you what it would sign.")
+        else:
+            text = _("This transaction asks for a signature type this device does not sign. Signing it would only sign part of it.")
+
+        self.run_screen(
+            WarningScreen,
+            title=_("Transaction Error"),
+            status_icon_name=SeedSignerIconConstants.WARNING,
+            status_headline=_("Cannot Sign"),
+            text=text,
+            show_back_button=False,
+            button_data=[ButtonOption("Done")],
+        )
         return Destination(MainMenuView, clear_history=True)
 
 

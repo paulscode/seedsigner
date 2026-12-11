@@ -15,7 +15,7 @@ This is an **unofficial** fork. Upstream SeedSigner remains authoritative.
 | --- | --- |
 | Default display is the 320x240 ST7789 panel | `src/seedsigner/models/settings_definition.py` |
 | Default camera rotation is 0 | `src/seedsigner/models/settings_definition.py` |
-| Signing names the hash type the PSBT declares when it is `SIGHASH_ALL` with or without the unified opt-in bit | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
+| Signing names the hash type the PSBT declares when it is `SIGHASH_ALL` with or without the unified opt-in bit, shows that type on the approval screen, and checks every signature against it before the signed QR is shown | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py`, `src/seedsigner/gui/screens/psbt_screens.py`, `l10n/messages.pot` |
 | `embit` comes from a fork that implements that signature hash | `requirements.txt`, and separately the OS build (see [Building an image](#building-an-image)) |
 | UR2 animated QR decoding rejects parts claiming more than 10,000 fragments. Carried from upstream PR [#970](https://github.com/SeedSigner/seedsigner/pull/970); drop it once upstream merges that | `src/seedsigner/helpers/ur2/fountain_decoder.py`, `tests/test_ur2_decoder.py` |
 
@@ -130,13 +130,37 @@ exactly as upstream does. A wallet has to build the PSBT asking for the opt-in;
 [Sparrow (BLAKE2b)](https://github.com/paulscode/sparrow/releases) does.
 
 Opting in must not widen which hash types get signed. `sighash_type()` only ever names
-`SIGHASH_ALL` (or taproot's `DEFAULT`), with or without the opt-in bit. Inputs that ask
-for `NONE`, `SINGLE` or `ANYONECANPAY` are left unsigned, as they are upstream: the
-screens the user approves describe every input and output, and those hash types leave
-some of them out of the signature. `sighash_type()` must never return `None`, which
-embit reads as "sign each input with whatever it declares". Releases up to
-`0.8.7-plus.3` did forward the declared type and signed such PSBTs.
-`TestSighashTypeSelection` in `tests/test_flows_unified.py` holds this in place.
+a type on `PSBTParser.SIGNABLE_SIGHASH_TYPES`: undeclared, taproot's `DEFAULT`,
+`SIGHASH_ALL`, and `ALL` with the opt-in bit (`0x21`). `NONE`, `SINGLE`, `ANYONECANPAY`
+and a bare `0x20` are never signed: the screens the user approves describe every input
+and output, and those hash types leave some of them out of the signature.
+`sighash_type()` must never return `None`, which embit reads as "sign each input with
+whatever it declares". Releases up to `0.8.7-plus.3` did forward the declared type and
+signed such PSBTs.
+
+Around that, `PSBTFinalizeView` does four more things:
+
+* **Refuses what it cannot describe.** If an input this seed holds declares a type the
+  device will not sign, or the inputs would be signed with different types,
+  `PSBTUnsignableSighashView` says so and nothing is signed. Upstream would sign the
+  inputs it can and skip the rest.
+* **Names the hash type on the approval screen**: "Unified sighash (0x21)" or "Standard
+  sighash (0x01)". A host that strips the opt-in from a PSBT therefore produces a
+  visibly different screen.
+* **Signs a copy and reads the result back.** Every signature the call added must carry
+  the hash type byte that was shown, or `PSBTUnsignableTransactionView` is shown and no
+  QR is produced.
+* **Keeps the declared hash type through `trim()`** on inputs that are not finalized, so
+  a multisig co-signer reading this device's output signs the same message.
+
+This hardening, and the embit changes it relies on, come from
+[privkeyio/seedsigner](https://github.com/privkeyio/seedsigner/tree/unified-sighash) and
+[privkeyio/embit](https://github.com/privkeyio/embit/tree/unified-sighash-v0.8.0), where
+the unified sighash work for both projects is developed. The three source files above
+match privkeyio's branch at `3a517ca3`, and paulscode/embit's branch has the same tree
+as privkeyio's tag `v0.8.0-unified-sighash.4`. Check both when updating.
+`tests/test_flows_unified.py` and `tests/test_psbt_parser_unified.py` hold all of this
+in place.
 
 How this is verified, including the scripts that need a Bitcoin Knots regtest node, is in
 [tests/unified/README.md](../tests/unified/README.md).
@@ -213,9 +237,10 @@ Two test files guard the fork's own changes:
   shows up.
 * `tests/unified/test_vectors.py` and `tests/test_flows_unified.py` check the installed
   embit against 166 cross-implementation vectors and drive the whole signing flow with a
-  PSBT that requests the opt-in. `tests/test_flows_unified.py` also checks that no hash
-  type other than `SIGHASH_ALL`, with or without the opt-in bit, gets signed. If these
-  fail, first check which embit is installed.
+  PSBT that requests the opt-in. `tests/test_flows_unified.py` and
+  `tests/test_psbt_parser_unified.py` also check that no hash type other than
+  `SIGHASH_ALL`, with or without the opt-in bit, gets signed, and that the approval
+  screen names what is signed. If these fail, first check which embit is installed.
 
 ---
 
@@ -339,8 +364,15 @@ Where conflicts are likely, and how to resolve them:
 * `src/seedsigner/models/settings_definition.py`: keep
   `DISPLAY_CONFIGURATION__ST7789__320x240` and `CAMERA_ROTATION__0` as the
   `default_value`s.
-* `src/seedsigner/views/psbt_views.py`: keep
-  `sighash=PSBTParser.sighash_type(psbt)` on the `sign_with` call.
+* `src/seedsigner/views/psbt_views.py`: keep the fork's `PSBTFinalizeView.run()`,
+  which signs a copy with `sighash=PSBTParser.sighash_type(psbt)` and checks the result,
+  and the two `PSBTUnsignable...View` classes after `PSBTSignedQRDisplayView`.
+* `src/seedsigner/models/psbt_parser.py`: keep the block between `trim()` and
+  `sig_count()`, the `sighash_type` line in `trim()`, and `_derivation_matches_seed`
+  being what `has_matching_input_fingerprint` calls.
+* `l10n/messages.pot`: regenerated by upstream at each release. Take upstream's and
+  re-add the fork's strings (`git diff <old-version> plus -- l10n/messages.pot` lists
+  them).
 * `requirements.txt`: take upstream's file and replace its `embit==...` entry with the
   fork's hashed archive entry. If upstream moved to a newer embit
   release, the embit fork has to be rebased onto that release first, and seedsigner-os

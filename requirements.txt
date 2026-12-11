@@ -19,8 +19,8 @@
 # archive like pyzbar and urtypes below. Upstream pins `embit==0.8.0` from PyPI.
 # The device image does not read this file: the same commit must be pinned in
 # seedsigner-os (see docs/seedsigner_plus_fork.md, "Changing embit").
-embit @ https://github.com/paulscode/embit/archive/50de97ad4b70dee94e59eb80072bba3d650e4c17.tar.gz \
-    --hash=sha256:d81b4d8427ef23c8ce1efe1c7af2bc8c2193b92f2857a4b1d99ec618c1b28374
+embit @ https://github.com/paulscode/embit/archive/8e4bf665ce75ce28ce44ae9ff6a2b91a07c75348.tar.gz \
+    --hash=sha256:b8d876127ceb0d296a3e4d5c0cfa4cc3ca72db937e542c01827f72574af316d5
 Pillow==10.3.0 \
     --hash=sha256:048ad577748b9fa4a99a0548c64f2cb8d672d5bf2e643a739ac8faff1164238c \
     --hash=sha256:048eeade4c33fdf7e08da40ef402e748df113fd0b4584e32c4af74fe78baaeb2 \

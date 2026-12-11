@@ -34,7 +34,7 @@ Every line that differs from upstream is a possible conflict at the next upstrea
 * `README.md` is the exception: it is entirely the fork's, written for SeedSigner Plus
   users, and does not follow upstream's README. Keep it about the Plus.
 * Put fork tests in their own files (`tests/test_plus_defaults.py`, `tests/unified/`,
-  `tests/test_flows_unified.py`) instead of adding to upstream test files.
+  `tests/test_flows_unified.py`, `tests/test_psbt_parser_unified.py`) instead of adding to upstream test files.
 * Do not hard-code screen dimensions or camera rotation; the fork only changes defaults
   in `src/seedsigner/models/settings_definition.py`.
 
@@ -80,8 +80,14 @@ Knots regtest node; they are not collected by `pytest` and are described in
   the default: a PSBT that does not declare a hash type must sign exactly as upstream
   does.
 * **The opt-in must not widen which hash types are signed.** `PSBTParser.sighash_type()`
-  names only `SIGHASH_ALL`/`DEFAULT`, with or without bit `0x20`, and never returns
-  `None`. Do not forward `NONE`, `SINGLE` or `ANYONECANPAY` from the PSBT to embit.
+  names only the types on `SIGNABLE_SIGHASH_TYPES` (undeclared, `DEFAULT`, `ALL`,
+  `0x21`) and never returns `None`. Do not forward `NONE`, `SINGLE` or `ANYONECANPAY`
+  from the PSBT to embit.
+* **The sighash code follows privkeyio.** `psbt_parser.py`, `psbt_views.py` and
+  `psbt_screens.py` match
+  [privkeyio/seedsigner](https://github.com/privkeyio/seedsigner/tree/unified-sighash),
+  and paulscode/embit matches privkeyio/embit. Take sighash changes from there instead
+  of writing a variant here.
 
 ## Building and releasing
 

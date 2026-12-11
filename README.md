@@ -103,7 +103,7 @@ PSBTs requesting the opt-in, such as
 | --- | --- |
 | Default display `st7789_240x240` → `st7789_320x240` | `src/seedsigner/models/settings_definition.py` |
 | Default camera rotation `180` → `0` | `src/seedsigner/models/settings_definition.py` |
-| Sign with the unified opt-in hash type when the PSBT declares it | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py` |
+| Sign with the unified opt-in hash type when the PSBT declares it, show the hash type on the approval screen, and refuse hash types that do not cover the whole transaction | `src/seedsigner/models/psbt_parser.py`, `src/seedsigner/views/psbt_views.py`, `src/seedsigner/gui/screens/psbt_screens.py` |
 | `embit` taken from [paulscode/embit](https://github.com/paulscode/embit/tree/unified-sighash-v0.8.0), which implements the unified sighash | `requirements.txt`, and the OS build |
 
 Everything else is tests, version numbers and documentation. Both hardware settings remain in the
